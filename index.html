@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heron’s Formula Calculator</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f4f1ff;--card:#ffffff;--text:#1d1a33;--muted:#6b6785;--accent:#6c4cf1;--accent2:#ff7a59;
+  --border:#e3dffa;--ok:#12a36b;--err:#d63a4a;--soft:#efeaff;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#14122a;--card:#1f1c3a;--text:#f0eeff;--muted:#a29ec6;--accent:#9d86ff;--accent2:#ff906f;
+    --border:#34305c;--ok:#3ddc97;--err:#ff6b7a;--soft:#2a2650;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14122a;--card:#1f1c3a;--text:#f0eeff;--muted:#a29ec6;--accent:#9d86ff;--accent2:#ff906f;
+  --border:#34305c;--ok:#3ddc97;--err:#ff6b7a;--soft:#2a2650;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.7rem;margin:8px 0 4px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 24px rgba(108,76,241,.08)}
+.formula{text-align:center;font-size:1.05rem;background:var(--soft);border-radius:12px;padding:10px;margin-bottom:16px;overflow-x:auto}
+.inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+label{display:block;font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:4px}
+input{width:100%;font-size:1.1rem;padding:12px;border-radius:12px;border:2px solid var(--border);background:var(--bg);color:var(--text);outline:none}
+input:focus{border-color:var(--accent)}
+.btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 18px;cursor:pointer}
+.go{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;flex:1}
+.ghost{background:var(--soft);color:var(--text)}
+.err{color:var(--err);font-weight:600;margin-top:12px;display:none}
+#steps{display:none}
+.step{display:flex;gap:12px;opacity:0;transform:translateY(10px);animation:in .5s forwards}
+@keyframes in{to{opacity:1;transform:none}}
+.num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700}
+.body{flex:1;min-width:0}
+.body h3{margin:4px 0 6px;font-size:1rem}
+.math{background:var(--soft);border-radius:10px;padding:10px 12px;margin:6px 0;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem}
+.result{color:var(--ok);font-weight:700}
+.final{text-align:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:16px;padding:18px;margin-top:6px}
+.final b{font-size:1.8rem;display:block}
+svg{display:block;margin:0 auto;max-width:100%}
+@media (prefers-reduced-motion:reduce){.step{animation:none;opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Heron’s Formula</h1>
+  <p class="sub">Enter three sides and see the area worked out step by step.</p>
+
+  <div class="card">
+    <div class="formula">s = (a + b + c) / 2 &nbsp;&nbsp;•&nbsp;&nbsp; Area = √[ s(s − a)(s − b)(s − c) ]</div>
+    <div class="inputs">
+      <div><label for="a">Side a</label><input id="a" type="number" inputmode="decimal" min="0" step="any" placeholder="13"></div>
+      <div><label for="b">Side b</label><input id="b" type="number" inputmode="decimal" min="0" step="any" placeholder="14"></div>
+      <div><label for="c">Side c</label><input id="c" type="number" inputmode="decimal" min="0" step="any" placeholder="15"></div>
+    </div>
+    <div class="btns">
+      <button class="go" id="calc">Calculate</button>
+      <button class="ghost" id="ex">Example</button>
+      <button class="ghost" id="clr">Clear</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="steps">
+    <svg id="tri" width="260" height="150" viewBox="0 0 260 150" aria-hidden="true"></svg>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var A=$('a'),B=$('b'),C=$('c'),err=$('err'),steps=$('steps'),list=$('list');
+  function f(n){return String(Math.round(n*10000)/10000)}
+  function showErr(m){err.textContent=m;err.style.display='block';steps.style.display='none'}
+  function step(n,title,html,delay){
+    return '<div class="step" style="animation-delay:'+delay+'s"><div class="num">'+n+'</div><div class="body"><h3>'+title+'</h3>'+html+'</div></div><div style="height:14px"></div>';
+  }
+  function draw(a,b,c){
+    var x=(a*a+c*c-b*b)/(2*c),h2=a*a-x*x;
+    if(h2<=0)return;
+    var h=Math.sqrt(h2),minX=Math.min(0,x),maxX=Math.max(c,x);
+    var sc=Math.min(220/(maxX-minX),110/h),ox=20-minX*sc+((220-(maxX-minX)*sc)/2),oy=135;
+    var P=[[ox,oy],[ox+c*sc,oy],[ox+x*sc,oy-h*sc]];
+    var pts=P.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ');
+    $('tri').innerHTML='<polygon points="'+pts+'" fill="var(--soft)" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>'+
+      '<text x="'+((P[0][0]+P[2][0])/2-12)+'" y="'+((P[0][1]+P[2][1])/2)+'" fill="var(--text)" font-size="14" font-weight="700">'+'b'+'</text>'+
+      '<text x="'+((P[1][0]+P[2][0])/2+6)+'" y="'+((P[1][1]+P[2][1])/2)+'" fill="var(--text)" font-size="14" font-weight="700">a</text>'+
+      '<text x="'+((P[0][0]+P[1][0])/2)+'" y="'+(oy+14)+'" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">c</text>';
+  }
+  function run(){
+    var a=parseFloat(A.value),b=parseFloat(B.value),c=parseFloat(C.value);
+    err.style.display='none';
+    if([a,b,c].some(function(v){return isNaN(v)}))return showErr('Please enter all three sides.');
+    if([a,b,c].some(function(v){return v<=0}))return showErr('Sides must be positive numbers.');
+    if(a+b<=c||a+c<=b||b+c<=a)return showErr('These sides can’t form a triangle: the sum of any two sides must be greater than the third.');
+    var s=(a+b+c)/2,p=s-a,q=s-b,r=s-c,prod=s*p*q*r,area=Math.sqrt(prod);
+    var h='';
+    h+=step(1,'Semi-perimeter',
+      '<div class="math">s = (a + b + c) / 2</div><div class="math">s = ('+f(a)+' + '+f(b)+' + '+f(c)+') / 2</div><div class="math">s = '+f(a+b+c)+' / 2 = <span class="result">'+f(s)+'</span></div>',0);
+    h+=step(2,'Find s − a, s − b, s − c',
+      '<div class="math">s − a = '+f(s)+' − '+f(a)+' = <span class="result">'+f(p)+'</span></div><div class="math">s − b = '+f(s)+' − '+f(b)+' = <span class="result">'+f(q)+'</span></div><div class="math">s − c = '+f(s)+' − '+f(c)+' = <span class="result">'+f(r)+'</span></div>',0.35);
+    h+=step(3,'Multiply under the root',
+      '<div class="math">s(s−a)(s−b)(s−c)</div><div class="math">= '+f(s)+' × '+f(p)+' × '+f(q)+' × '+f(r)+'</div><div class="math">= <span class="result">'+f(prod)+'</span></div>',0.7);
+    h+=step(4,'Take the square root',
+      '<div class="math">Area = √'+f(prod)+'</div><div class="final">Area<b>'+f(area)+'</b>square units</div>',1.05);
+    list.innerHTML=h;
+    draw(a,b,c);
+    steps.style.display='block';
+    steps.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  $('calc').onclick=run;
+  [A,B,C].forEach(function(i){i.addEventListener('keydown',function(e){if(e.key==='Enter')run()})});
+  $('ex').onclick=function(){A.value=13;B.value=14;C.value=15;run()};
+  $('clr').onclick=function(){A.value=B.value=C.value='';err.style.display='none';steps.style.display='none'};
+})();
+</script>
+</body>
+</html>
